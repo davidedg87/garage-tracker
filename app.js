@@ -272,12 +272,17 @@ const findDeadline = (vehicleId, type) =>
 
 // Propone la prossima scadenza (sempre modificabile).
 // Assicurazione e bollo: da scadenza a scadenza. Revisione, gomme, altro: dalla data in cui l'hai fatto.
+function syncMonths(f) {
+  const dl = findDeadline(f.elements.vehicleId.value, f.elements.type.value);
+  f.elements.months.value = dl ? dl.months : TYPES[f.elements.type.value].months;
+}
+
 function suggestNext(f) {
   const vehicleId = f.elements.vehicleId.value;
   const type = f.elements.type.value;
   const doneDate = f.elements.doneDate.value;
   const dl = findDeadline(vehicleId, type);
-  const months = dl ? dl.months : TYPES[type].months;
+  const months = Math.max(0, parseInt(f.elements.months.value, 10) || 0);
   if (!isISO(doneDate) || !months) { f.elements.nextDate.value = ''; $('next-hint').textContent = ''; return; }
   const fromDeadline = TYPES[type].from === 'deadline' && dl;
   const base = fromDeadline ? dl.date : doneDate;
@@ -297,16 +302,30 @@ function openDoneDialog({ vehicleId, type } = {}) {
   f.elements.cost.value = '';
   f.elements.note.value = '';
   f.dataset.touched = '';
+  syncMonths(f);
   suggestNext(f);
   $('dlg-done').showModal();
 }
 
-for (const name of ['vehicleId', 'type', 'doneDate']) {
+// Cambiando veicolo o tipo si ricarica la ripetizione; cambiando la data si ricalcola la prossima
+for (const name of ['vehicleId', 'type']) {
   $('form-done').elements[name].addEventListener('change', () => {
     const f = $('form-done');
-    if (!f.dataset.touched) suggestNext(f);
+    syncMonths(f);
+    f.dataset.touched = '';
+    suggestNext(f);
   });
 }
+$('form-done').elements.doneDate.addEventListener('change', () => {
+  const f = $('form-done');
+  if (!f.dataset.touched) suggestNext(f);
+});
+// Cambiando i mesi si ricalcola sempre la prossima scadenza
+$('form-done').elements.months.addEventListener('input', () => {
+  const f = $('form-done');
+  f.dataset.touched = '';
+  suggestNext(f);
+});
 $('form-done').elements.nextDate.addEventListener('input', () => {
   $('form-done').dataset.touched = '1';
   $('next-hint').textContent = '';
@@ -328,10 +347,11 @@ $('form-done').addEventListener('submit', (e) => {
   });
 
   const next = f.elements.nextDate.value;
+  const months = Math.max(0, parseInt(f.elements.months.value, 10) || 0);
   if (isISO(next)) {
     const dl = findDeadline(vehicleId, type);
-    if (dl) dl.date = next;
-    else state.deadlines.push({ id: uid(), vehicleId, type, date: next, months: TYPES[type].months, note: '' });
+    if (dl) { dl.date = next; dl.months = months; }
+    else state.deadlines.push({ id: uid(), vehicleId, type, date: next, months, note: '' });
   }
   save(); render();
 });

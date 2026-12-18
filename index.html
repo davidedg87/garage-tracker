@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <title>Garage · Scadenze</title>
 </head>
 <body>
@@ -104,6 +104,9 @@
       <label>Note
         <input name="note" maxlength="80" placeholder="Opzionale (es. officina, marca gomme)">
       </label>
+      <label>Si ripete ogni (mesi)
+        <input name="months" type="number" min="0" max="120" inputmode="numeric">
+      </label>
       <label>Prossima scadenza
         <input name="nextDate" type="date">
       </label>
@@ -115,6 +118,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
