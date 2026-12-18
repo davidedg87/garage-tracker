@@ -7,7 +7,7 @@ const TYPES = {
   assicurazione: { label: 'Assicurazione', icon: '🛡️', months: 12, from: 'deadline' },
   bollo:         { label: 'Bollo',         icon: '🧾', months: 12, from: 'deadline' },
   revisione:     { label: 'Revisione',     icon: '🔧', months: 24, from: 'done' },
-  gomme:         { label: 'Cambio gomme',  icon: '🛞', months: 6,  from: 'done' },
+  gomme:         { label: 'Cambio gomme',  icon: '🛞', months: 24, from: 'done' },
   altro:         { label: 'Altro',         icon: '📌', months: 12, from: 'done' },
 };
 
