@@ -116,78 +116,108 @@ function status(days) {
 
 /* ---------- Render ---------- */
 
+function getView() {
+  try { return localStorage.getItem('garage-view') === 'vehicles' ? 'vehicles' : 'list'; } catch (e) { return 'list'; }
+}
+function setView(v) {
+  try { localStorage.setItem('garage-view', v); } catch (e) { /* ignora */ }
+}
+
+function deadlineRow(d, vehicle) {
+  const st = status(daysUntil(d.date));
+  const t = TYPES[d.type];
+  return `
+    <div class="deadline ${st.cls}" data-id="${esc(d.id)}">
+      <span class="ico">${t.icon}</span>
+      <div>
+        <div class="what">${esc(t.label)}${d.note ? ` <span class="when">· ${esc(d.note)}</span>` : ''}</div>
+        <div class="when">${esc(fmtDate(d.date))}${vehicle ? ` · ${esc(vehicle.name)}` : ''}</div>
+      </div>
+      <span class="badge">${esc(st.text)}</span>
+      <div class="row-actions">
+        <button data-act="done" class="primary">✓ Fatto</button>
+        <button data-act="edit-deadline">Modifica</button>
+        <button data-act="del-deadline" class="danger">Elimina</button>
+      </div>
+    </div>`;
+}
+
+function historyBlock(v) {
+  const hist = state.history
+    .filter((h) => h.vehicleId === v.id)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  if (!hist.length) return '';
+  const total = hist.reduce((s, h) => s + (h.cost || 0), 0);
+  const rows = hist.map((h) => {
+    const t = TYPES[h.type];
+    return `
+      <div class="done" data-id="${esc(h.id)}">
+        <span class="ico">${t.icon}</span>
+        <div>
+          <div class="what">${esc(t.label)}${h.note ? ` <span class="when">· ${esc(h.note)}</span>` : ''}</div>
+          <div class="when">${esc(fmtDate(h.date))}${h.cost != null ? ` · ${esc(eur(h.cost))}` : ''}</div>
+        </div>
+        <button data-act="del-done" class="danger" aria-label="Elimina">✕</button>
+      </div>`;
+  }).join('');
+  return `
+    <details class="history">
+      <summary>Storico (${hist.length})${total ? ` · ${esc(eur(total))}` : ''}</summary>
+      ${rows}
+    </details>`;
+}
+
 function render() {
   const box = $('vehicles');
   box.innerHTML = '';
   $('empty').hidden = state.vehicles.length > 0;
 
+  const view = getView();
+  for (const b of document.querySelectorAll('#view-switch button')) {
+    b.classList.toggle('active', b.dataset.view === view);
+  }
+
+  const byId = new Map(state.vehicles.map((v) => [v.id, v]));
+  const all = state.deadlines
+    .filter((d) => byId.has(d.vehicleId))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
   let late = 0, soon = 0;
+  for (const d of all) {
+    const days = daysUntil(d.date);
+    if (days < 0) late++; else if (days <= SOON_DAYS) soon++;
+  }
 
-  for (const v of state.vehicles) {
-    const list = state.deadlines
-      .filter((d) => d.vehicleId === v.id)
-      .sort((a, b) => a.date.localeCompare(b.date));
-
-    const rows = list.map((d) => {
-      const days = daysUntil(d.date);
-      const st = status(days);
-      if (days < 0) late++; else if (days <= SOON_DAYS) soon++;
-      const t = TYPES[d.type];
-      return `
-        <div class="deadline ${st.cls}" data-id="${esc(d.id)}">
-          <span class="ico">${t.icon}</span>
+  if (view === 'list') {
+    if (state.vehicles.length) {
+      const el = document.createElement('section');
+      el.className = 'vehicle';
+      el.innerHTML = all.length
+        ? all.map((d) => deadlineRow(d, byId.get(d.vehicleId))).join('')
+        : '<div class="none">Nessuna scadenza.</div>';
+      box.appendChild(el);
+    }
+  } else {
+    for (const v of state.vehicles) {
+      const rows = all.filter((d) => d.vehicleId === v.id).map((d) => deadlineRow(d)).join('');
+      const el = document.createElement('section');
+      el.className = 'vehicle';
+      el.dataset.vid = v.id;
+      el.innerHTML = `
+        <div class="vehicle-head">
           <div>
-            <div class="what">${esc(t.label)}${d.note ? ` <span class="when">· ${esc(d.note)}</span>` : ''}</div>
-            <div class="when">${esc(fmtDate(d.date))}</div>
+            <h2>${esc(v.name)}</h2>
+            ${v.plate ? `<div class="plate">${esc(v.plate)}</div>` : ''}
           </div>
-          <span class="badge">${esc(st.text)}</span>
-          <div class="row-actions">
-            <button data-act="done" class="primary">✓ Fatto</button>
-            <button data-act="edit-deadline">Modifica</button>
-            <button data-act="del-deadline" class="danger">Elimina</button>
+          <div class="tools">
+            <button data-act="edit-vehicle">Modifica</button>
+            <button data-act="del-vehicle" class="danger">Elimina</button>
           </div>
-        </div>`;
-    }).join('');
-
-    const hist = state.history
-      .filter((h) => h.vehicleId === v.id)
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const total = hist.reduce((s, h) => s + (h.cost || 0), 0);
-    const histRows = hist.map((h) => {
-      const t = TYPES[h.type];
-      return `
-        <div class="done" data-id="${esc(h.id)}">
-          <span class="ico">${t.icon}</span>
-          <div>
-            <div class="what">${esc(t.label)}${h.note ? ` <span class="when">· ${esc(h.note)}</span>` : ''}</div>
-            <div class="when">${esc(fmtDate(h.date))}${h.cost != null ? ` · ${esc(eur(h.cost))}` : ''}</div>
-          </div>
-          <button data-act="del-done" class="danger" aria-label="Elimina">✕</button>
-        </div>`;
-    }).join('');
-    const histBlock = hist.length ? `
-      <details class="history">
-        <summary>Storico (${hist.length})${total ? ` · ${esc(eur(total))}` : ''}</summary>
-        ${histRows}
-      </details>` : '';
-
-    const el = document.createElement('section');
-    el.className = 'vehicle';
-    el.dataset.vid = v.id;
-    el.innerHTML = `
-      <div class="vehicle-head">
-        <div>
-          <h2>${esc(v.name)}</h2>
-          ${v.plate ? `<div class="plate">${esc(v.plate)}</div>` : ''}
         </div>
-        <div class="tools">
-          <button data-act="edit-vehicle">Modifica</button>
-          <button data-act="del-vehicle" class="danger">Elimina</button>
-        </div>
-      </div>
-      ${rows || '<div class="none">Nessuna scadenza.</div>'}
-      ${histBlock}`;
-    box.appendChild(el);
+        ${rows || '<div class="none">Nessuna scadenza.</div>'}
+        ${historyBlock(v)}`;
+      box.appendChild(el);
+    }
   }
 
   const parts = [];
@@ -195,6 +225,13 @@ function render() {
   if (soon) parts.push(`<b class="soon">${soon} entro ${SOON_DAYS} giorni</b>`);
   $('summary').innerHTML = parts.length ? parts.join(' · ') : 'Tutto in regola 👍';
 }
+
+$('view-switch').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-view]');
+  if (!b) return;
+  setView(b.dataset.view);
+  render();
+});
 
 /* ---------- Dialog: veicolo e scadenza ---------- */
 

@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <title>Garage · Scadenze</title>
 </head>
 <body>
@@ -19,6 +19,10 @@
   </header>
 
   <main>
+    <div id="view-switch" class="seg">
+      <button data-view="list">Elenco</button>
+      <button data-view="vehicles">Per veicolo</button>
+    </div>
     <p id="summary" class="summary"></p>
     <div id="vehicles"></div>
     <p id="empty" class="empty" hidden>Nessun veicolo. Aggiungine uno con il pulsante in basso.</p>
@@ -118,6 +122,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
