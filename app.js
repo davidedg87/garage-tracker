@@ -4,11 +4,11 @@ const KEY = 'garage-tracker-v1';
 const SOON_DAYS = 30;
 
 const TYPES = {
-  assicurazione: { label: 'Assicurazione', icon: '🛡️', months: 12, from: 'deadline' },
-  bollo:         { label: 'Bollo',         icon: '🧾', months: 12, from: 'deadline' },
-  revisione:     { label: 'Revisione',     icon: '🔧', months: 24, from: 'done' },
-  gomme:         { label: 'Cambio gomme',  icon: '🛞', months: 24, from: 'done' },
-  altro:         { label: 'Altro',         icon: '📌', months: 12, from: 'done' },
+  assicurazione: { label: 'Assicurazione', months: 12, from: 'deadline' },
+  bollo:         { label: 'Bollo',         months: 12, from: 'deadline' },
+  revisione:     { label: 'Revisione',     months: 24, from: 'done' },
+  gomme:         { label: 'Cambio gomme',  months: 24, from: 'done' },
+  altro:         { label: 'Altro',         months: 12, from: 'done' },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -123,23 +123,76 @@ function setView(v) {
   try { localStorage.setItem('garage-view', v); } catch (e) { /* ignora */ }
 }
 
+const ICONS = {
+  assicurazione: '<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/>',
+  bollo: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
+  revisione: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 14l2 2 4-4"/>',
+  gomme: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21"/>',
+  altro: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  car: '<path d="M3 13l2-5a2 2 0 0 1 2-1.5h10a2 2 0 0 1 2 1.5l2 5v5h-3v-2H6v2H3z"/><circle cx="7.5" cy="13.5" r=".8"/><circle cx="16.5" cy="13.5" r=".8"/>',
+  scooter: '<circle cx="6" cy="17" r="2.5"/><circle cx="18" cy="17" r="2.5"/><path d="M8.5 17H13l2-8h-3M15 9l3 8M5 9h4"/>',
+};
+const svg = (k) => `<svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
+const vehicleKind = (v) => (/scooter|moto|vespa/i.test(v.name) ? 'scooter' : 'car');
+const plateBadge = (v) => (v.plate ? `<span class="plate"><i>I</i><span>${esc(v.plate)}</span></span>` : '');
+const vehChip = (v) => `<span class="veh">${svg(vehicleKind(v))}${esc(v.name)}</span>`;
+
+// Numero e unità mostrati a destra di ogni riga
+function countdown(days) {
+  if (days < 0) return { n: -days, unit: days === -1 ? 'giorno fa' : 'giorni fa' };
+  if (days === 0) return { n: 0, unit: 'oggi' };
+  if (days <= 90) return { n: days, unit: days === 1 ? 'giorno' : 'giorni' };
+  if (days < 730) return { n: Math.round(days / 30.4), unit: 'mesi' };
+  return { n: (days / 365).toFixed(1).replace('.', ','), unit: 'anni' };
+}
+
+let openId = null; // riga espansa
+
+const actionButtons = () => `
+  <button class="btn primary" data-act="done">✓ Fatto</button>
+  <button class="btn" data-act="edit-deadline">Modifica</button>
+  <button class="btn danger" data-act="del-deadline">Elimina</button>`;
+
 function deadlineRow(d, vehicle) {
-  const st = status(daysUntil(d.date));
-  const t = TYPES[d.type];
+  const days = daysUntil(d.date);
+  const st = status(days);
+  const c = countdown(days);
+  const open = openId === d.id;
   return `
     <div class="deadline ${st.cls}" data-id="${esc(d.id)}">
-      <span class="ico">${t.icon}</span>
-      <div>
-        <div class="what">${esc(t.label)}${d.note ? ` <span class="when">· ${esc(d.note)}</span>` : ''}</div>
-        <div class="when">${esc(fmtDate(d.date))}${vehicle ? ` · ${esc(vehicle.name)}` : ''}</div>
-      </div>
-      <span class="badge">${esc(st.text)}</span>
-      <div class="row-actions">
-        <button data-act="done" class="primary">✓ Fatto</button>
-        <button data-act="edit-deadline">Modifica</button>
-        <button data-act="del-deadline" class="danger">Elimina</button>
-      </div>
+      <button class="row-main" data-act="toggle" aria-expanded="${open}">
+        <span class="ico">${svg(d.type)}</span>
+        <span>
+          <span class="title">${esc(TYPES[d.type].label)}</span>
+          <span class="sub"><span>${esc(fmtDate(d.date))}</span>${vehicle ? vehChip(vehicle) : ''}</span>
+        </span>
+        <span class="count"><b>${esc(c.n)}</b><small>${esc(c.unit)}</small></span>
+      </button>
+      ${open ? `<div class="row-actions">${d.note ? `<p class="note">${esc(d.note)}</p>` : ''}<div class="btns">${actionButtons()}</div></div>` : ''}
     </div>`;
+}
+
+function heroCard(d, vehicle) {
+  const days = daysUntil(d.date);
+  const st = status(days);
+  const abs = Math.abs(days);
+  const digits = String(abs).padStart(3, '0').split('').map((x) => `<span class="dg">${x}</span>`).join('');
+  const unit = days < 0 ? (abs === 1 ? 'giorno di ritardo' : 'giorni di ritardo')
+    : days === 0 ? 'scade oggi'
+    : days === 1 ? 'giorno alla scadenza' : 'giorni alla scadenza';
+  return `
+    <section class="hero ${st.cls}" data-id="${esc(d.id)}">
+      <div class="hero-top">
+        <span class="ico">${svg(d.type)}</span>
+        <div>
+          <h2>${esc(TYPES[d.type].label)}</h2>
+          <div class="sub"><span>${esc(fmtDate(d.date))}</span>${vehChip(vehicle)}</div>
+        </div>
+      </div>
+      <div class="odo" role="img" aria-label="${esc(abs + ' ' + unit)}">${digits}<span class="odo-unit">${esc(unit)}</span></div>
+      ${d.note ? `<p class="note">${esc(d.note)}</p>` : ''}
+      <div class="btns">${actionButtons()}</div>
+    </section>`;
 }
 
 function historyBlock(v) {
@@ -148,21 +201,18 @@ function historyBlock(v) {
     .sort((a, b) => b.date.localeCompare(a.date));
   if (!hist.length) return '';
   const total = hist.reduce((s, h) => s + (h.cost || 0), 0);
-  const rows = hist.map((h) => {
-    const t = TYPES[h.type];
-    return `
+  const rows = hist.map((h) => `
       <div class="done" data-id="${esc(h.id)}">
-        <span class="ico">${t.icon}</span>
-        <div>
-          <div class="what">${esc(t.label)}${h.note ? ` <span class="when">· ${esc(h.note)}</span>` : ''}</div>
-          <div class="when">${esc(fmtDate(h.date))}${h.cost != null ? ` · ${esc(eur(h.cost))}` : ''}</div>
-        </div>
-        <button data-act="del-done" class="danger" aria-label="Elimina">✕</button>
-      </div>`;
-  }).join('');
+        <span class="ico">${svg(h.type)}</span>
+        <span>
+          <span class="title">${esc(TYPES[h.type].label)}</span>
+          <span class="sub"><span>${esc(fmtDate(h.date))}</span>${h.cost != null ? `<span>${esc(eur(h.cost))}</span>` : ''}${h.note ? `<span>${esc(h.note)}</span>` : ''}</span>
+        </span>
+        <button class="btn danger" data-act="del-done" aria-label="Elimina dallo storico">Elimina</button>
+      </div>`).join('');
   return `
     <details class="history">
-      <summary>Storico (${hist.length})${total ? ` · ${esc(eur(total))}` : ''}</summary>
+      <summary>Storico (${hist.length})${total ? `, ${esc(eur(total))} spesi` : ''}</summary>
       ${rows}
     </details>`;
 }
@@ -173,7 +223,7 @@ function render() {
   $('empty').hidden = state.vehicles.length > 0;
 
   const view = getView();
-  for (const b of document.querySelectorAll('#view-switch button')) {
+  for (const b of document.querySelectorAll('#tabs [data-view]')) {
     b.classList.toggle('active', b.dataset.view === view);
   }
 
@@ -182,55 +232,49 @@ function render() {
     .filter((d) => byId.has(d.vehicleId))
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  let late = 0, soon = 0;
-  for (const d of all) {
-    const days = daysUntil(d.date);
-    if (days < 0) late++; else if (days <= SOON_DAYS) soon++;
+  if (view === 'list') {
+    if (!state.vehicles.length) return;
+    if (!all.length) {
+      box.innerHTML = '<div class="vehicle"><div class="none">Nessuna scadenza. Tocca + e scegli Nuova scadenza.</div></div>';
+      return;
+    }
+    box.insertAdjacentHTML('beforeend', heroCard(all[0], byId.get(all[0].vehicleId)));
+    if (all.length > 1) {
+      box.insertAdjacentHTML('beforeend', `
+        <h2 class="sec">Prossime</h2>
+        <div class="list">${all.slice(1).map((d) => deadlineRow(d, byId.get(d.vehicleId))).join('')}</div>`);
+    }
+    return;
   }
 
-  if (view === 'list') {
-    if (state.vehicles.length) {
-      const el = document.createElement('section');
-      el.className = 'vehicle';
-      el.innerHTML = all.length
-        ? all.map((d) => deadlineRow(d, byId.get(d.vehicleId))).join('')
-        : '<div class="none">Nessuna scadenza.</div>';
-      box.appendChild(el);
-    }
-  } else {
-    for (const v of state.vehicles) {
-      const rows = all.filter((d) => d.vehicleId === v.id).map((d) => deadlineRow(d)).join('');
-      const el = document.createElement('section');
-      el.className = 'vehicle';
-      el.dataset.vid = v.id;
-      el.innerHTML = `
+  for (const v of state.vehicles) {
+    const rows = all.filter((d) => d.vehicleId === v.id).map((d) => deadlineRow(d)).join('');
+    box.insertAdjacentHTML('beforeend', `
+      <section class="vehicle" data-vid="${esc(v.id)}">
         <div class="vehicle-head">
+          <span class="ico">${svg(vehicleKind(v))}</span>
           <div>
             <h2>${esc(v.name)}</h2>
-            ${v.plate ? `<div class="plate">${esc(v.plate)}</div>` : ''}
-          </div>
-          <div class="tools">
-            <button data-act="edit-vehicle">Modifica</button>
-            <button data-act="del-vehicle" class="danger">Elimina</button>
+            ${plateBadge(v)}
           </div>
         </div>
         ${rows || '<div class="none">Nessuna scadenza.</div>'}
-        ${historyBlock(v)}`;
-      box.appendChild(el);
-    }
+        ${historyBlock(v)}
+        <div class="vehicle-foot">
+          <button class="btn" data-act="edit-vehicle">Modifica veicolo</button>
+          <button class="btn danger" data-act="del-vehicle">Elimina</button>
+        </div>
+      </section>`);
   }
-
-  const parts = [];
-  if (late) parts.push(`<b class="late">${late} scadut${late === 1 ? 'a' : 'e'}</b>`);
-  if (soon) parts.push(`<b class="soon">${soon} entro ${SOON_DAYS} giorni</b>`);
-  $('summary').innerHTML = parts.length ? parts.join(' · ') : 'Tutto in regola 👍';
 }
 
-$('view-switch').addEventListener('click', (e) => {
+$('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-view]');
   if (!b) return;
   setView(b.dataset.view);
+  openId = null;
   render();
+  window.scrollTo(0, 0);
 });
 
 /* ---------- Dialog: veicolo e scadenza ---------- */
@@ -239,7 +283,7 @@ function fillSelects(f) {
   f.elements.vehicleId.innerHTML = state.vehicles
     .map((v) => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
   f.elements.type.innerHTML = Object.entries(TYPES)
-    .map(([k, t]) => `<option value="${k}">${t.icon} ${esc(t.label)}</option>`).join('');
+    .map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join('');
 }
 
 function openVehicleDialog(v) {
@@ -400,11 +444,12 @@ $('vehicles').addEventListener('click', (e) => {
   if (!btn) return;
   const act = btn.dataset.act;
   const vid = btn.closest('.vehicle')?.dataset.vid;
-  const did = btn.closest('.deadline')?.dataset.id;
+  const did = btn.closest('.deadline, .hero')?.dataset.id;
   const hid = btn.closest('.done')?.dataset.id;
   const v = state.vehicles.find((x) => x.id === vid);
   const d = state.deadlines.find((x) => x.id === did);
 
+  if (act === 'toggle') { openId = openId === did ? null : did; render(); return; }
   if (act === 'edit-vehicle') openVehicleDialog(v);
   else if (act === 'del-vehicle') {
     if (confirm(`Eliminare "${v.name}", le sue scadenze e il suo storico?`)) {
@@ -428,9 +473,10 @@ $('vehicles').addEventListener('click', (e) => {
   }
 });
 
-$('btn-add-vehicle').addEventListener('click', () => openVehicleDialog());
-$('btn-add-deadline').addEventListener('click', () => openDeadlineDialog());
-$('btn-add-done').addEventListener('click', () => openDoneDialog());
+$('btn-fab').addEventListener('click', () => $('dlg-add').showModal());
+$('add-done').addEventListener('click', () => { $('dlg-add').close(); openDoneDialog(); });
+$('add-deadline').addEventListener('click', () => { $('dlg-add').close(); openDeadlineDialog(); });
+$('add-vehicle').addEventListener('click', () => { $('dlg-add').close(); openVehicleDialog(); });
 $('btn-menu').addEventListener('click', () => $('dlg-menu').showModal());
 
 $('btn-export').addEventListener('click', () => {
@@ -459,6 +505,16 @@ $('file-import').addEventListener('change', async (e) => {
 });
 
 /* ---------- Avvio ---------- */
+
+// Tocca fuori dal foglio per chiuderlo
+for (const dlg of document.querySelectorAll('dialog')) {
+  dlg.addEventListener('click', (e) => {
+    if (e.target !== dlg) return;
+    const r = dlg.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) dlg.close();
+  });
+}
+
 
 render();
 // Ricalcola i giorni quando l'app torna in primo piano

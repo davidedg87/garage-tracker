@@ -3,47 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f3d63">
+  <meta name="theme-color" content="#edeff2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0f13" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Garage">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="style.css?v=6">
-  <title>Garage · Scadenze</title>
+  <link rel="stylesheet" href="style.css?v=7">
+  <title>Garage</title>
 </head>
 <body>
   <header class="top">
     <h1>Garage</h1>
-    <button id="btn-menu" class="icon-btn" aria-label="Menu">⋯</button>
+    <button id="btn-menu" class="round" aria-label="Dati e backup">
+      <svg class="svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+    </button>
   </header>
 
   <main>
-    <div id="view-switch" class="seg">
-      <button data-view="list">Elenco</button>
-      <button data-view="vehicles">Per veicolo</button>
-    </div>
-    <p id="summary" class="summary"></p>
     <div id="vehicles"></div>
-    <p id="empty" class="empty" hidden>Nessun veicolo. Aggiungine uno con il pulsante in basso.</p>
+    <p id="empty" class="empty" hidden>Nessun veicolo. Tocca + e scegli Nuovo veicolo.</p>
   </main>
 
-  <footer class="bar">
-    <button id="btn-add-done" class="primary">✓ Fatto</button>
-    <button id="btn-add-deadline">+ Scadenza</button>
-    <button id="btn-add-vehicle">+ Veicolo</button>
-  </footer>
+  <nav class="tabs" id="tabs" aria-label="Sezioni">
+    <button class="tab" data-view="list">
+      <svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>
+      Scadenze
+    </button>
+    <button id="btn-fab" class="fab" aria-label="Aggiungi">
+      <svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button class="tab" data-view="vehicles">
+      <svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l2-5a2 2 0 0 1 2-1.5h10a2 2 0 0 1 2 1.5l2 5v5h-3v-2H6v2H3z"/><circle cx="7.5" cy="13.5" r=".8"/><circle cx="16.5" cy="13.5" r=".8"/></svg>
+      Veicoli
+    </button>
+  </nav>
 
-  <!-- Menu: backup e ripristino -->
+  <!-- Aggiungi -->
+  <dialog id="dlg-add">
+    <h2>Aggiungi</h2>
+    <div class="stack">
+      <button id="add-done" class="tile"><b>Segna come fatto</b><small>Registra un intervento e aggiorna la scadenza</small></button>
+      <button id="add-deadline" class="tile"><b>Nuova scadenza</b><small>Assicurazione, bollo, revisione, cambio gomme</small></button>
+      <button id="add-vehicle" class="tile"><b>Nuovo veicolo</b><small>Auto, scooter</small></button>
+    </div>
+  </dialog>
+
+  <!-- Dati e backup -->
   <dialog id="dlg-menu">
     <h2>Dati</h2>
     <p class="hint">I dati restano solo su questo telefono. Fai un backup ogni tanto.</p>
     <div class="stack">
-      <button id="btn-export">Esporta backup (JSON)</button>
-      <button id="btn-import">Importa backup…</button>
+      <button id="btn-export" class="tile"><b>Esporta backup</b><small>Salva un file JSON</small></button>
+      <button id="btn-import" class="tile"><b>Importa backup</b><small>Sostituisce i dati attuali</small></button>
       <input id="file-import" type="file" accept="application/json" hidden>
     </div>
-    <div class="actions"><button value="close">Chiudi</button></div>
+    <form method="dialog" class="actions"><button class="btn" value="close">Chiudi</button></form>
   </dialog>
 
   <!-- Form veicolo -->
@@ -57,8 +73,8 @@
         <input name="plate" maxlength="10" placeholder="Opzionale" autocapitalize="characters">
       </label>
       <div class="actions">
-        <button value="cancel" formnovalidate>Annulla</button>
-        <button value="ok" class="primary">Salva</button>
+        <button class="btn" value="cancel" formnovalidate>Annulla</button>
+        <button class="btn primary" value="ok">Salva</button>
       </div>
     </form>
   </dialog>
@@ -83,8 +99,8 @@
         <input name="note" maxlength="80" placeholder="Opzionale (es. compagnia, officina)">
       </label>
       <div class="actions">
-        <button value="cancel" formnovalidate>Annulla</button>
-        <button value="ok" class="primary">Salva</button>
+        <button class="btn" value="cancel" formnovalidate>Annulla</button>
+        <button class="btn primary" value="ok">Salva</button>
       </div>
     </form>
   </dialog>
@@ -92,7 +108,7 @@
   <!-- Form intervento fatto -->
   <dialog id="dlg-done">
     <form method="dialog" id="form-done">
-      <h2>Intervento fatto</h2>
+      <h2>Segna come fatto</h2>
       <label>Veicolo
         <select name="vehicleId" required></select>
       </label>
@@ -116,12 +132,12 @@
       </label>
       <p class="hint" id="next-hint"></p>
       <div class="actions">
-        <button value="cancel" formnovalidate>Annulla</button>
-        <button value="ok" class="primary">Salva</button>
+        <button class="btn" value="cancel" formnovalidate>Annulla</button>
+        <button class="btn primary" value="ok">Salva</button>
       </div>
     </form>
   </dialog>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
