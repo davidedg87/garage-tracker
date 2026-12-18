@@ -1,0 +1,122 @@
+:root {
+  --bg: #f3f6f9;
+  --card: #ffffff;
+  --text: #14202b;
+  --muted: #5f6f7e;
+  --line: #dde4ea;
+  --brand: #0f3d63;
+  --brand-text: #ffffff;
+  --ok: #1d7a46;
+  --soon: #b25e00;
+  --late: #b3261e;
+  --ok-bg: #e4f4ea;
+  --soon-bg: #fff0d9;
+  --late-bg: #fbe3e1;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1620;
+    --card: #17222e;
+    --text: #e8eef3;
+    --muted: #93a3b2;
+    --line: #26343f;
+    --brand: #3d8fd1;
+    --brand-text: #08121c;
+    --ok: #5bd18b;
+    --soon: #ffb454;
+    --late: #ff8a80;
+    --ok-bg: #153325;
+    --soon-bg: #3a2a10;
+    --late-bg: #3b1a18;
+  }
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+.top {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--brand); color: var(--brand-text);
+}
+.top h1 { margin: 0; font-size: 1.25rem; }
+.icon-btn {
+  background: transparent; border: 0; color: inherit;
+  font-size: 1.6rem; line-height: 1; padding: 4px 10px; cursor: pointer;
+}
+
+main { padding: 12px 14px; max-width: 640px; margin: 0 auto; }
+.summary { margin: 4px 2px 12px; color: var(--muted); font-size: .95rem; }
+.summary b.late { color: var(--late); }
+.summary b.soon { color: var(--soon); }
+.empty { text-align: center; color: var(--muted); margin-top: 40px; }
+
+.vehicle {
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 14px; margin-bottom: 14px; overflow: hidden;
+}
+.vehicle-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 14px; border-bottom: 1px solid var(--line);
+}
+.vehicle-head h2 { margin: 0; font-size: 1.1rem; }
+.plate { color: var(--muted); font-size: .85rem; letter-spacing: .06em; }
+.vehicle-head .tools button { font-size: .8rem; padding: 4px 8px; }
+
+.deadline {
+  display: grid; grid-template-columns: 34px 1fr auto; gap: 4px 10px;
+  align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line);
+}
+.deadline:last-child { border-bottom: 0; }
+.deadline .ico { font-size: 1.4rem; text-align: center; }
+.deadline .what { font-weight: 600; }
+.deadline .when { color: var(--muted); font-size: .9rem; }
+.badge {
+  font-size: .8rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  white-space: nowrap;
+}
+.ok .badge { background: var(--ok-bg); color: var(--ok); }
+.soon .badge { background: var(--soon-bg); color: var(--soon); }
+.late .badge { background: var(--late-bg); color: var(--late); }
+.row-actions { grid-column: 2 / 4; display: flex; gap: 6px; flex-wrap: wrap; }
+.row-actions button { font-size: .8rem; padding: 4px 10px; }
+.none { padding: 12px 14px; color: var(--muted); font-size: .9rem; }
+
+button {
+  font: inherit; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 14px; cursor: pointer;
+}
+button.primary { background: var(--brand); color: var(--brand-text); border-color: var(--brand); font-weight: 600; }
+button.danger { color: var(--late); }
+
+.bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; gap: 10px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg); border-top: 1px solid var(--line);
+}
+.bar button { flex: 1; padding: 13px; }
+
+dialog {
+  width: min(92vw, 420px); border: 0; border-radius: 16px;
+  background: var(--card); color: var(--text); padding: 18px;
+}
+dialog::backdrop { background: rgba(0, 0, 0, .5); }
+dialog h2 { margin: 0 0 12px; font-size: 1.1rem; }
+label { display: block; margin-bottom: 12px; font-size: .9rem; color: var(--muted); }
+input, select {
+  display: block; width: 100%; margin-top: 4px; padding: 10px;
+  font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.stack { display: grid; gap: 8px; }
+.hint { color: var(--muted); font-size: .9rem; margin-top: 0; }

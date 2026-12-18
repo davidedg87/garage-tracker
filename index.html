@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f3d63">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Garage">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <title>Garage · Scadenze</title>
+</head>
+<body>
+  <header class="top">
+    <h1>Garage</h1>
+    <button id="btn-menu" class="icon-btn" aria-label="Menu">⋯</button>
+  </header>
+
+  <main>
+    <p id="summary" class="summary"></p>
+    <div id="vehicles"></div>
+    <p id="empty" class="empty" hidden>Nessun veicolo. Aggiungine uno con il pulsante in basso.</p>
+  </main>
+
+  <footer class="bar">
+    <button id="btn-add-deadline" class="primary">+ Scadenza</button>
+    <button id="btn-add-vehicle">+ Veicolo</button>
+  </footer>
+
+  <!-- Menu: backup e ripristino -->
+  <dialog id="dlg-menu">
+    <h2>Dati</h2>
+    <p class="hint">I dati restano solo su questo telefono. Fai un backup ogni tanto.</p>
+    <div class="stack">
+      <button id="btn-export">Esporta backup (JSON)</button>
+      <button id="btn-import">Importa backup…</button>
+      <input id="file-import" type="file" accept="application/json" hidden>
+    </div>
+    <div class="actions"><button value="close">Chiudi</button></div>
+  </dialog>
+
+  <!-- Form veicolo -->
+  <dialog id="dlg-vehicle">
+    <form method="dialog" id="form-vehicle">
+      <h2 id="vehicle-title">Veicolo</h2>
+      <label>Nome
+        <input name="name" required maxlength="40" placeholder="Es. Auto, Scooter">
+      </label>
+      <label>Targa
+        <input name="plate" maxlength="10" placeholder="Opzionale" autocapitalize="characters">
+      </label>
+      <div class="actions">
+        <button value="cancel" formnovalidate>Annulla</button>
+        <button value="ok" class="primary">Salva</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Form scadenza -->
+  <dialog id="dlg-deadline">
+    <form method="dialog" id="form-deadline">
+      <h2 id="deadline-title">Scadenza</h2>
+      <label>Veicolo
+        <select name="vehicleId" required></select>
+      </label>
+      <label>Tipo
+        <select name="type" required></select>
+      </label>
+      <label>Data di scadenza
+        <input name="date" type="date" required>
+      </label>
+      <label>Si ripete ogni (mesi)
+        <input name="months" type="number" min="0" max="120" inputmode="numeric">
+      </label>
+      <label>Note
+        <input name="note" maxlength="80" placeholder="Opzionale (es. compagnia, officina)">
+      </label>
+      <div class="actions">
+        <button value="cancel" formnovalidate>Annulla</button>
+        <button value="ok" class="primary">Salva</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
