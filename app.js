@@ -134,7 +134,6 @@ const ICONS = {
 };
 const svg = (k) => `<svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[k]}</svg>`;
 const vehicleKind = (v) => (/scooter|moto|vespa/i.test(v.name) ? 'scooter' : 'car');
-const plateBadge = (v) => (v.plate ? `<span class="plate"><i>I</i><span>${esc(v.plate)}</span></span>` : '');
 const vehChip = (v) => `<span class="veh">${svg(vehicleKind(v))}${esc(v.name)}</span>`;
 
 // Numero e unità mostrati a destra di ogni riga
@@ -146,7 +145,8 @@ function countdown(days) {
   return { n: (days / 365).toFixed(1).replace('.', ','), unit: 'anni' };
 }
 
-let openId = null; // riga espansa
+let openId = null;  // riga scadenza espansa
+let openVeh = null; // scheda veicolo aperta
 
 const actionButtons = () => `
   <button class="btn primary" data-act="done">✓ Fatto</button>
@@ -195,13 +195,38 @@ function heroCard(d, vehicle) {
     </section>`;
 }
 
-function historyBlock(v) {
-  const hist = state.history
-    .filter((h) => h.vehicleId === v.id)
-    .sort((a, b) => b.date.localeCompare(a.date));
-  if (!hist.length) return '';
+const STARS = Array.from({ length: 12 }, (_, k) => {
+  const a = (k * Math.PI) / 6;
+  return `<circle cx="${(10 + 6.5 * Math.cos(a)).toFixed(1)}" cy="${(10 + 6.5 * Math.sin(a)).toFixed(1)}" r="1"/>`;
+}).join('');
+const fmtPlate = (p) => {
+  const m = /^([A-Z]{2})(\d{3})([A-Z]{2})$/.exec(p);
+  return m ? `${m[1]} ${m[2]} ${m[3]}` : p;
+};
+const plateBadge = (v, big) => `
+  <span class="plate${big ? ' lg' : ''}"><i><svg viewBox="0 0 20 20" fill="#ffd400" aria-hidden="true">${STARS}</svg><b>I</b></i><span class="${v.plate ? '' : 'none-plate'}">${esc(v.plate ? fmtPlate(v.plate) : 'Senza targa')}</span></span>`;
+
+const FEMININE = { assicurazione: 1, revisione: 1 };
+function dueText(d) {
+  const days = daysUntil(d.date);
+  const c = countdown(days);
+  if (days < 0) return `scadut${FEMININE[d.type] ? 'a' : 'o'} da ${c.n} ${c.n === 1 ? 'giorno' : 'giorni'}`;
+  if (days === 0) return 'scade oggi';
+  return `tra ${c.n} ${c.unit}`;
+}
+
+function vehicleCard(v, vehDeadlines, hist) {
+  const open = openVeh === v.id;
+  const next = vehDeadlines[0];
   const total = hist.reduce((s, h) => s + (h.cost || 0), 0);
-  const rows = hist.map((h) => `
+  const chip = next
+    ? `<span class="vchip ${status(daysUntil(next.date)).cls}">${esc(TYPES[next.type].label)} ${esc(dueText(next))}</span>`
+    : '<span class="vchip none">Nessuna scadenza</span>';
+  const stats = hist.length
+    ? `<span class="g-stats"><span>${hist.length} ${hist.length === 1 ? 'intervento' : 'interventi'}</span>${total ? `<span>${esc(eur(total))} spesi</span>` : ''}</span>`
+    : '';
+
+  const doneRows = hist.map((h) => `
       <div class="done" data-id="${esc(h.id)}">
         <span class="ico">${svg(h.type)}</span>
         <span>
@@ -210,11 +235,29 @@ function historyBlock(v) {
         </span>
         <button class="btn danger" data-act="del-done" aria-label="Elimina dallo storico">Elimina</button>
       </div>`).join('');
+
+  const body = open ? `
+    <div class="g-body">
+      <h3>Scadenze</h3>
+      ${vehDeadlines.length ? vehDeadlines.map((d) => deadlineRow(d)).join('') : '<p class="none">Nessuna scadenza per questo veicolo.</p>'}
+      <h3>Interventi fatti${total ? `<span>${esc(eur(total))}</span>` : ''}</h3>
+      ${doneRows || '<p class="none">Ancora nessun intervento. Quando segni qualcosa come fatto, lo trovi qui con il costo.</p>'}
+      <div class="vehicle-foot">
+        <button class="btn" data-act="edit-vehicle">Modifica veicolo</button>
+        <button class="btn danger" data-act="del-vehicle">Elimina</button>
+      </div>
+    </div>` : '';
+
   return `
-    <details class="history">
-      <summary>Storico (${hist.length})${total ? `, ${esc(eur(total))} spesi` : ''}</summary>
-      ${rows}
-    </details>`;
+    <section class="vehicle garage${open ? ' open' : ''}" data-vid="${esc(v.id)}">
+      <button class="g-head" data-act="toggle-veh" aria-expanded="${open}">
+        <span class="g-top">${plateBadge(v, true)}<svg class="svg chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+        <span class="g-name">${svg(vehicleKind(v))}<b>${esc(v.name)}</b></span>
+        ${chip}
+        ${stats}
+      </button>
+      ${body}
+    </section>`;
 }
 
 function render() {
@@ -248,23 +291,10 @@ function render() {
   }
 
   for (const v of state.vehicles) {
-    const rows = all.filter((d) => d.vehicleId === v.id).map((d) => deadlineRow(d)).join('');
-    box.insertAdjacentHTML('beforeend', `
-      <section class="vehicle" data-vid="${esc(v.id)}">
-        <div class="vehicle-head">
-          <span class="ico">${svg(vehicleKind(v))}</span>
-          <div>
-            <h2>${esc(v.name)}</h2>
-            ${plateBadge(v)}
-          </div>
-        </div>
-        ${rows || '<div class="none">Nessuna scadenza.</div>'}
-        ${historyBlock(v)}
-        <div class="vehicle-foot">
-          <button class="btn" data-act="edit-vehicle">Modifica veicolo</button>
-          <button class="btn danger" data-act="del-vehicle">Elimina</button>
-        </div>
-      </section>`);
+    const hist = state.history
+      .filter((h) => h.vehicleId === v.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    box.insertAdjacentHTML('beforeend', vehicleCard(v, all.filter((d) => d.vehicleId === v.id), hist));
   }
 }
 
@@ -272,7 +302,7 @@ $('tabs').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-view]');
   if (!b) return;
   setView(b.dataset.view);
-  openId = null;
+  openId = null; openVeh = null;
   render();
   window.scrollTo(0, 0);
 });
@@ -450,6 +480,7 @@ $('vehicles').addEventListener('click', (e) => {
   const d = state.deadlines.find((x) => x.id === did);
 
   if (act === 'toggle') { openId = openId === did ? null : did; render(); return; }
+  if (act === 'toggle-veh') { openVeh = openVeh === vid ? null : vid; openId = null; render(); return; }
   if (act === 'edit-vehicle') openVehicleDialog(v);
   else if (act === 'del-vehicle') {
     if (confirm(`Eliminare "${v.name}", le sue scadenze e il suo storico?`)) {
