@@ -4,17 +4,18 @@ const KEY = 'garage-tracker-v1';
 const SOON_DAYS = 30;
 
 const TYPES = {
-  assicurazione: { label: 'Assicurazione', icon: '🛡️', months: 12 },
-  bollo:         { label: 'Bollo',         icon: '🧾', months: 12 },
-  revisione:     { label: 'Revisione',     icon: '🔧', months: 24 },
-  gomme:         { label: 'Cambio gomme',  icon: '🛞', months: 6 },
-  altro:         { label: 'Altro',         icon: '📌', months: 12 },
+  assicurazione: { label: 'Assicurazione', icon: '🛡️', months: 12, from: 'deadline' },
+  bollo:         { label: 'Bollo',         icon: '🧾', months: 12, from: 'deadline' },
+  revisione:     { label: 'Revisione',     icon: '🔧', months: 24, from: 'done' },
+  gomme:         { label: 'Cambio gomme',  icon: '🛞', months: 6,  from: 'done' },
+  altro:         { label: 'Altro',         icon: '📌', months: 12, from: 'done' },
 };
 
 const $ = (id) => document.getElementById(id);
 const uid = () => Math.random().toString(36).slice(2, 10);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = (n) => n.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' });
 
 /* ---------- Stato ---------- */
 
@@ -25,6 +26,7 @@ function defaultState() {
       { id: uid(), name: 'Scooter', plate: '' },
     ],
     deadlines: [],
+    history: [],
   };
 }
 
@@ -36,6 +38,8 @@ function load() {
   return defaultState();
 }
 
+const isISO = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+
 function sanitize(d) {
   if (!d || !Array.isArray(d.vehicles) || !Array.isArray(d.deadlines)) {
     throw new Error('Formato non valido');
@@ -45,13 +49,24 @@ function sanitize(d) {
       id: String(v.id || uid()), name: String(v.name || 'Veicolo'), plate: String(v.plate || ''),
     })),
     deadlines: d.deadlines
-      .filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x.date))
+      .filter((x) => isISO(x.date))
       .map((x) => ({
         id: String(x.id || uid()),
         vehicleId: String(x.vehicleId),
         type: TYPES[x.type] ? x.type : 'altro',
         date: x.date,
         months: Math.max(0, parseInt(x.months, 10) || 0),
+        note: String(x.note || ''),
+      })),
+    // "history" manca nei backup creati prima della v2
+    history: (Array.isArray(d.history) ? d.history : [])
+      .filter((x) => isISO(x.date))
+      .map((x) => ({
+        id: String(x.id || uid()),
+        vehicleId: String(x.vehicleId),
+        type: TYPES[x.type] ? x.type : 'altro',
+        date: x.date,
+        cost: Number.isFinite(+x.cost) && x.cost !== null && x.cost !== '' ? Math.max(0, +x.cost) : null,
         note: String(x.note || ''),
       })),
   };
@@ -127,12 +142,34 @@ function render() {
           </div>
           <span class="badge">${esc(st.text)}</span>
           <div class="row-actions">
-            ${d.months ? `<button data-act="renew">Rinnova +${d.months} m</button>` : ''}
+            <button data-act="done" class="primary">✓ Fatto</button>
             <button data-act="edit-deadline">Modifica</button>
             <button data-act="del-deadline" class="danger">Elimina</button>
           </div>
         </div>`;
     }).join('');
+
+    const hist = state.history
+      .filter((h) => h.vehicleId === v.id)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const total = hist.reduce((s, h) => s + (h.cost || 0), 0);
+    const histRows = hist.map((h) => {
+      const t = TYPES[h.type];
+      return `
+        <div class="done" data-id="${esc(h.id)}">
+          <span class="ico">${t.icon}</span>
+          <div>
+            <div class="what">${esc(t.label)}${h.note ? ` <span class="when">· ${esc(h.note)}</span>` : ''}</div>
+            <div class="when">${esc(fmtDate(h.date))}${h.cost != null ? ` · ${esc(eur(h.cost))}` : ''}</div>
+          </div>
+          <button data-act="del-done" class="danger" aria-label="Elimina">✕</button>
+        </div>`;
+    }).join('');
+    const histBlock = hist.length ? `
+      <details class="history">
+        <summary>Storico (${hist.length})${total ? ` · ${esc(eur(total))}` : ''}</summary>
+        ${histRows}
+      </details>` : '';
 
     const el = document.createElement('section');
     el.className = 'vehicle';
@@ -148,7 +185,8 @@ function render() {
           <button data-act="del-vehicle" class="danger">Elimina</button>
         </div>
       </div>
-      ${rows || '<div class="none">Nessuna scadenza.</div>'}`;
+      ${rows || '<div class="none">Nessuna scadenza.</div>'}
+      ${histBlock}`;
     box.appendChild(el);
   }
 
@@ -158,7 +196,14 @@ function render() {
   $('summary').innerHTML = parts.length ? parts.join(' · ') : 'Tutto in regola 👍';
 }
 
-/* ---------- Dialog ---------- */
+/* ---------- Dialog: veicolo e scadenza ---------- */
+
+function fillSelects(f) {
+  f.elements.vehicleId.innerHTML = state.vehicles
+    .map((v) => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
+  f.elements.type.innerHTML = Object.entries(TYPES)
+    .map(([k, t]) => `<option value="${k}">${t.icon} ${esc(t.label)}</option>`).join('');
+}
 
 function openVehicleDialog(v) {
   const f = $('form-vehicle');
@@ -169,18 +214,13 @@ function openVehicleDialog(v) {
   $('dlg-vehicle').showModal();
 }
 
-function openDeadlineDialog(d, vehicleId) {
+function openDeadlineDialog(d) {
   if (!state.vehicles.length) { openVehicleDialog(); return; }
   const f = $('form-deadline');
   f.dataset.editing = d ? d.id : '';
   $('deadline-title').textContent = d ? 'Modifica scadenza' : 'Nuova scadenza';
-
-  f.elements.vehicleId.innerHTML = state.vehicles
-    .map((v) => `<option value="${esc(v.id)}">${esc(v.name)}</option>`).join('');
-  f.elements.type.innerHTML = Object.entries(TYPES)
-    .map(([k, t]) => `<option value="${k}">${t.icon} ${esc(t.label)}</option>`).join('');
-
-  f.elements.vehicleId.value = d ? d.vehicleId : (vehicleId || state.vehicles[0].id);
+  fillSelects(f);
+  f.elements.vehicleId.value = d ? d.vehicleId : state.vehicles[0].id;
   f.elements.type.value = d ? d.type : 'assicurazione';
   f.elements.date.value = d ? d.date : '';
   f.elements.months.value = d ? d.months : TYPES.assicurazione.months;
@@ -225,6 +265,77 @@ $('form-deadline').addEventListener('submit', (e) => {
   save(); render();
 });
 
+/* ---------- Dialog: intervento fatto ---------- */
+
+const findDeadline = (vehicleId, type) =>
+  state.deadlines.find((d) => d.vehicleId === vehicleId && d.type === type);
+
+// Propone la prossima scadenza (sempre modificabile).
+// Assicurazione e bollo: da scadenza a scadenza. Revisione, gomme, altro: dalla data in cui l'hai fatto.
+function suggestNext(f) {
+  const vehicleId = f.elements.vehicleId.value;
+  const type = f.elements.type.value;
+  const doneDate = f.elements.doneDate.value;
+  const dl = findDeadline(vehicleId, type);
+  const months = dl ? dl.months : TYPES[type].months;
+  if (!isISO(doneDate) || !months) { f.elements.nextDate.value = ''; $('next-hint').textContent = ''; return; }
+  const fromDeadline = TYPES[type].from === 'deadline' && dl;
+  const base = fromDeadline ? dl.date : doneDate;
+  f.elements.nextDate.value = addMonths(base, months);
+  $('next-hint').textContent = fromDeadline
+    ? `Proposta: ${months} mesi dalla vecchia scadenza. Puoi cambiarla.`
+    : `Proposta: ${months} mesi da quando l'hai fatto. Puoi cambiarla.`;
+}
+
+function openDoneDialog({ vehicleId, type } = {}) {
+  if (!state.vehicles.length) { openVehicleDialog(); return; }
+  const f = $('form-done');
+  fillSelects(f);
+  f.elements.vehicleId.value = vehicleId || state.vehicles[0].id;
+  f.elements.type.value = type || 'gomme';
+  f.elements.doneDate.value = todayISO();
+  f.elements.cost.value = '';
+  f.elements.note.value = '';
+  f.dataset.touched = '';
+  suggestNext(f);
+  $('dlg-done').showModal();
+}
+
+for (const name of ['vehicleId', 'type', 'doneDate']) {
+  $('form-done').elements[name].addEventListener('change', () => {
+    const f = $('form-done');
+    if (!f.dataset.touched) suggestNext(f);
+  });
+}
+$('form-done').elements.nextDate.addEventListener('input', () => {
+  $('form-done').dataset.touched = '1';
+  $('next-hint').textContent = '';
+});
+
+$('form-done').addEventListener('submit', (e) => {
+  if (e.submitter?.value !== 'ok') return;
+  const f = e.target;
+  const vehicleId = f.elements.vehicleId.value;
+  const type = f.elements.type.value;
+  const costRaw = f.elements.cost.value.trim().replace(',', '.');
+  const cost = costRaw !== '' && Number.isFinite(+costRaw) ? Math.max(0, +costRaw) : null;
+
+  state.history.push({
+    id: uid(), vehicleId, type,
+    date: f.elements.doneDate.value,
+    cost,
+    note: f.elements.note.value.trim(),
+  });
+
+  const next = f.elements.nextDate.value;
+  if (isISO(next)) {
+    const dl = findDeadline(vehicleId, type);
+    if (dl) dl.date = next;
+    else state.deadlines.push({ id: uid(), vehicleId, type, date: next, months: TYPES[type].months, note: '' });
+  }
+  save(); render();
+});
+
 /* ---------- Azioni ---------- */
 
 $('vehicles').addEventListener('click', (e) => {
@@ -233,14 +344,16 @@ $('vehicles').addEventListener('click', (e) => {
   const act = btn.dataset.act;
   const vid = btn.closest('.vehicle')?.dataset.vid;
   const did = btn.closest('.deadline')?.dataset.id;
+  const hid = btn.closest('.done')?.dataset.id;
   const v = state.vehicles.find((x) => x.id === vid);
   const d = state.deadlines.find((x) => x.id === did);
 
   if (act === 'edit-vehicle') openVehicleDialog(v);
   else if (act === 'del-vehicle') {
-    if (confirm(`Eliminare "${v.name}" e tutte le sue scadenze?`)) {
+    if (confirm(`Eliminare "${v.name}", le sue scadenze e il suo storico?`)) {
       state.vehicles = state.vehicles.filter((x) => x.id !== vid);
       state.deadlines = state.deadlines.filter((x) => x.vehicleId !== vid);
+      state.history = state.history.filter((x) => x.vehicleId !== vid);
       save(); render();
     }
   } else if (act === 'edit-deadline') openDeadlineDialog(d);
@@ -249,14 +362,18 @@ $('vehicles').addEventListener('click', (e) => {
       state.deadlines = state.deadlines.filter((x) => x.id !== did);
       save(); render();
     }
-  } else if (act === 'renew') {
-    d.date = addMonths(d.date, d.months);
-    save(); render();
+  } else if (act === 'done') openDoneDialog({ vehicleId: d.vehicleId, type: d.type });
+  else if (act === 'del-done') {
+    if (confirm('Eliminare questa voce dallo storico?')) {
+      state.history = state.history.filter((x) => x.id !== hid);
+      save(); render();
+    }
   }
 });
 
 $('btn-add-vehicle').addEventListener('click', () => openVehicleDialog());
 $('btn-add-deadline').addEventListener('click', () => openDeadlineDialog());
+$('btn-add-done').addEventListener('click', () => openDoneDialog());
 $('btn-menu').addEventListener('click', () => $('dlg-menu').showModal());
 
 $('btn-export').addEventListener('click', () => {

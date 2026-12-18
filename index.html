@@ -25,7 +25,8 @@
   </main>
 
   <footer class="bar">
-    <button id="btn-add-deadline" class="primary">+ Scadenza</button>
+    <button id="btn-add-done" class="primary">✓ Fatto</button>
+    <button id="btn-add-deadline">+ Scadenza</button>
     <button id="btn-add-vehicle">+ Veicolo</button>
   </footer>
 
@@ -77,6 +78,36 @@
       <label>Note
         <input name="note" maxlength="80" placeholder="Opzionale (es. compagnia, officina)">
       </label>
+      <div class="actions">
+        <button value="cancel" formnovalidate>Annulla</button>
+        <button value="ok" class="primary">Salva</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Form intervento fatto -->
+  <dialog id="dlg-done">
+    <form method="dialog" id="form-done">
+      <h2>Intervento fatto</h2>
+      <label>Veicolo
+        <select name="vehicleId" required></select>
+      </label>
+      <label>Tipo
+        <select name="type" required></select>
+      </label>
+      <label>Data in cui l'hai fatto
+        <input name="doneDate" type="date" required>
+      </label>
+      <label>Costo (€)
+        <input name="cost" type="text" inputmode="decimal" placeholder="Opzionale">
+      </label>
+      <label>Note
+        <input name="note" maxlength="80" placeholder="Opzionale (es. officina, marca gomme)">
+      </label>
+      <label>Prossima scadenza
+        <input name="nextDate" type="date">
+      </label>
+      <p class="hint" id="next-hint"></p>
       <div class="actions">
         <button value="cancel" formnovalidate>Annulla</button>
         <button value="ok" class="primary">Salva</button>
