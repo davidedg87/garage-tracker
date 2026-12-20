@@ -38,6 +38,10 @@
       <svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l2-5a2 2 0 0 1 2-1.5h10a2 2 0 0 1 2 1.5l2 5v5h-3v-2H6v2H3z"/><circle cx="7.5" cy="13.5" r=".8"/><circle cx="16.5" cy="13.5" r=".8"/></svg>
       Veicoli
     </button>
+    <button class="tab" data-view="expenses">
+      <svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+      Spese
+    </button>
   </nav>
 
   <!-- Aggiungi -->
@@ -80,6 +84,32 @@
       </label>
       <label>Chilometri attuali
         <input name="km" type="text" inputmode="numeric" placeholder="Opzionale">
+      </label>
+      <div class="actions">
+        <button class="btn" value="cancel" formnovalidate>Annulla</button>
+        <button class="btn primary" value="ok">Salva</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modifica intervento -->
+  <dialog id="dlg-edit-done">
+    <form method="dialog" id="form-edit-done">
+      <h2>Modifica intervento</h2>
+      <label>Tipo
+        <select name="type" required></select>
+      </label>
+      <label>Data
+        <input name="date" type="date" required>
+      </label>
+      <label>Chilometri
+        <input name="km" type="text" inputmode="numeric" placeholder="Opzionale">
+      </label>
+      <label>Costo (€)
+        <input name="cost" type="text" inputmode="decimal" placeholder="Es. 120,50">
+      </label>
+      <label>Note
+        <input name="note" maxlength="80" placeholder="Opzionale">
       </label>
       <div class="actions">
         <button class="btn" value="cancel" formnovalidate>Annulla</button>
@@ -166,6 +196,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

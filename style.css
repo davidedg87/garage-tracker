@@ -206,7 +206,7 @@ main { max-width: 640px; margin: 0 auto; padding: 10px 16px; }
 /* Barra in basso */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
-  display: grid; grid-template-columns: 1fr 84px 1fr; align-items: center;
+  display: grid; grid-template-columns: 1fr 1fr 84px 1fr; align-items: center;
   max-width: 640px; margin: 0 auto;
   padding: 6px 12px calc(8px + env(safe-area-inset-bottom));
   background: var(--card); border-top: 1px solid var(--line);
@@ -274,3 +274,22 @@ dialog form .actions {
 .garage { position: relative; }
 .g-edit { position: absolute; top: 14px; right: 52px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #8881; color: var(--muted); cursor: pointer; }
 .g-edit .svg { width: 20px; height: 20px; }
+
+.done-btns { display: flex; gap: 6px; }
+.xcmp, .xyear { padding: 16px 18px; margin-bottom: 14px; }
+.xcmp h3, .xyear h3 { margin: 14px 0 6px; font-size: .85rem; font-weight: 650; color: var(--muted); }
+.xcmp h3 { margin-top: 0; }
+.bar { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; padding: 5px 0; }
+.bar .by { color: var(--muted); font-weight: 650; font-size: .9rem; }
+.bar .bt { height: 12px; border-radius: 6px; background: #8881; overflow: hidden; }
+.bar .bt i { display: block; height: 100%; border-radius: 6px; background: var(--blue); }
+.bar b { font-variant-numeric: tabular-nums; font-size: .95rem; }
+.xhead { display: flex; justify-content: space-between; align-items: baseline; }
+.xhead h2 { margin: 0; font-size: 1.4rem; }
+.xhead b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.xsub { margin: 2px 0 0; color: var(--muted); font-size: .88rem; }
+.delta { display: block; margin-top: 2px; font-weight: 650; }
+.delta.up { color: #b3261e; }
+.delta.down { color: #1b7a3a; }
+.xrow { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); }
+.xrow b { font-variant-numeric: tabular-nums; }
