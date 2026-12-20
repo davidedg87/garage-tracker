@@ -124,7 +124,7 @@ function status(days) {
 /* ---------- Render ---------- */
 
 function getView() {
-  try { return localStorage.getItem('garage-view') === 'vehicles' ? 'vehicles' : 'list'; } catch (e) { return 'list'; }
+  try { return (['vehicles', 'expenses'].includes(localStorage.getItem('garage-view')) ? localStorage.getItem('garage-view') : 'list'); } catch (e) { return 'list'; }
 }
 function setView(v) {
   try { localStorage.setItem('garage-view', v); } catch (e) { /* ignora */ }
@@ -272,9 +272,12 @@ function vehicleCard(v, vehDeadlines, hist) {
         <span class="ico">${svg(h.type)}</span>
         <span>
           <span class="title">${esc(TYPES[h.type].label)}</span>
-          <span class="sub"><span>${esc(fmtDate(h.date))}</span>${h.cost != null ? `<span>${esc(eur(h.cost))}</span>` : ''}${h.note ? `<span>${esc(h.note)}</span>` : ''}</span>
+          <span class="sub"><span>${esc(fmtDate(h.date))}</span>${h.km != null ? `<span>${esc(fmtKm(h.km))} km</span>` : ''}${h.cost != null ? `<span>${esc(eur(h.cost))}</span>` : ''}${h.note ? `<span>${esc(h.note)}</span>` : ''}</span>
         </span>
-        <button class="btn danger" data-act="del-done" aria-label="Elimina dallo storico">Elimina</button>
+        <span class="done-btns">
+          <button class="btn" data-act="edit-done" aria-label="Modifica intervento">Modifica</button>
+          <button class="btn danger" data-act="del-done" aria-label="Elimina dallo storico">Elimina</button>
+        </span>
       </div>`).join('');
 
   const body = open ? `
@@ -302,6 +305,52 @@ function vehicleCard(v, vehDeadlines, hist) {
     </section>`;
 }
 
+// Spese per anno: totale, confronto con l'anno prima, ripartizione per veicolo e per tipo
+function renderExpenses(box) {
+  const byId = new Map(state.vehicles.map((v) => [v.id, v]));
+  const years = new Map();
+  for (const h of state.history) {
+    if (h.cost == null || !byId.has(h.vehicleId)) continue;
+    const y = h.date.slice(0, 4);
+    if (!years.has(y)) years.set(y, { total: 0, n: 0, veh: new Map(), type: new Map() });
+    const e = years.get(y);
+    e.total += h.cost; e.n += 1;
+    e.veh.set(h.vehicleId, (e.veh.get(h.vehicleId) || 0) + h.cost);
+    e.type.set(h.type, (e.type.get(h.type) || 0) + h.cost);
+  }
+  if (!years.size) {
+    box.innerHTML = '<div class="vehicle"><div class="none">Nessuna spesa. Quando registri un intervento con il costo, qui trovi il totale per anno.</div></div>';
+    return;
+  }
+  const ys = [...years.keys()].sort();
+  const max = Math.max(...ys.map((y) => years.get(y).total)) || 1;
+  const rows = (m, label) => [...m.entries()].sort((a, b) => b[1] - a[1])
+    .map(([k, v]) => `<div class="xrow"><span>${esc(label(k))}</span><b>${esc(eur(v))}</b></div>`).join('');
+
+  box.insertAdjacentHTML('beforeend', `
+    <section class="vehicle xcmp"><h3>Confronto annuale</h3>
+      ${ys.map((y) => `<div class="bar"><span class="by">${y}</span><span class="bt"><i style="width:${Math.max(2, (years.get(y).total / max) * 100).toFixed(1)}%"></i></span><b>${esc(eur(years.get(y).total))}</b></div>`).join('')}
+    </section>`);
+
+  for (const y of [...ys].reverse()) {
+    const e = years.get(y);
+    const prev = years.get(String(+y - 1));
+    let delta = '';
+    if (prev) {
+      const diff = e.total - prev.total;
+      const pct = prev.total ? Math.round((diff / prev.total) * 100) : 0;
+      delta = `<span class="delta ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${esc(eur(Math.abs(diff)))} (${diff > 0 ? '+' : diff < 0 ? '−' : ''}${Math.abs(pct)}%) rispetto al ${+y - 1}</span>`;
+    }
+    box.insertAdjacentHTML('beforeend', `
+      <section class="vehicle xyear">
+        <div class="xhead"><h2>${y}</h2><b>${esc(eur(e.total))}</b></div>
+        <p class="xsub">${e.n} ${e.n === 1 ? 'intervento' : 'interventi'} ${delta}</p>
+        <h3>Per veicolo</h3>${rows(e.veh, (id) => byId.get(id).name)}
+        <h3>Per tipo</h3>${rows(e.type, (k) => TYPES[k].label)}
+      </section>`);
+  }
+}
+
 function render() {
   const box = $('vehicles');
   box.innerHTML = '';
@@ -316,6 +365,8 @@ function render() {
   const all = state.deadlines
     .filter((d) => byId.has(d.vehicleId))
     .sort((a, b) => info(a, byId.get(a.vehicleId)).score - info(b, byId.get(b.vehicleId)).score);
+
+  if (view === 'expenses') { renderExpenses(box); return; }
 
   if (view === 'list') {
     if (!state.vehicles.length) return;
@@ -558,6 +609,38 @@ $('form-done').addEventListener('submit', (e) => {
   save(); render();
 });
 
+/* ---------- Dialog: modifica intervento ---------- */
+
+function openEditDone(h) {
+  if (!h) return;
+  const f = $('form-edit-done');
+  f.dataset.editing = h.id;
+  f.elements.type.innerHTML = Object.entries(TYPES)
+    .map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join('');
+  f.elements.type.value = h.type;
+  f.elements.date.value = h.date;
+  f.elements.km.value = h.km != null ? h.km : '';
+  f.elements.cost.value = h.cost != null ? String(h.cost).replace('.', ',') : '';
+  f.elements.note.value = h.note;
+  $('dlg-edit-done').showModal();
+}
+
+$('form-edit-done').addEventListener('submit', (e) => {
+  if (e.submitter?.value !== 'ok') return;
+  const f = e.target;
+  const h = state.history.find((x) => x.id === f.dataset.editing);
+  if (!h || !isISO(f.elements.date.value)) return;
+  const costRaw = f.elements.cost.value.trim().replace(',', '.');
+  Object.assign(h, {
+    type: f.elements.type.value,
+    date: f.elements.date.value,
+    km: numOrNull(f.elements.km.value.trim()),
+    cost: costRaw !== '' && Number.isFinite(+costRaw) ? Math.max(0, +costRaw) : null,
+    note: f.elements.note.value.trim(),
+  });
+  save(); render();
+});
+
 /* ---------- Azioni ---------- */
 
 $('vehicles').addEventListener('click', (e) => {
@@ -587,6 +670,7 @@ $('vehicles').addEventListener('click', (e) => {
       save(); render();
     }
   } else if (act === 'done') openDoneDialog({ vehicleId: d.vehicleId, type: d.type });
+  else if (act === 'edit-done') openEditDone(state.history.find((x) => x.id === hid));
   else if (act === 'del-done') {
     if (confirm('Eliminare questa voce dallo storico?')) {
       state.history = state.history.filter((x) => x.id !== hid);
