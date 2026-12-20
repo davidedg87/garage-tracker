@@ -297,6 +297,7 @@ function vehicleCard(v, vehDeadlines, hist) {
         ${chip}
         ${stats}
       </button>
+      <button class="g-edit" data-act="edit-vehicle" aria-label="Modifica veicolo"><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg></button>
       ${body}
     </section>`;
 }
@@ -625,6 +626,62 @@ $('file-import').addEventListener('change', async (e) => {
   }
 });
 
+/* ---------- Notifiche ---------- */
+
+// Nessun server: gli avvisi partono quando l'app viene aperta (o torna in primo piano),
+// al massimo una volta al giorno per ogni scadenza in ritardo o in arrivo.
+const NOTIFY_KEY = 'garage-notify';
+const notifySupported = () => 'Notification' in window && 'serviceWorker' in navigator;
+const notifyOn = () => {
+  try { return notifySupported() && Notification.permission === 'granted' && localStorage.getItem(NOTIFY_KEY) === '1'; } catch (e) { return false; }
+};
+
+function updateNotifyTile() {
+  const t = $('btn-notify');
+  if (!notifySupported()) { t.querySelector('small').textContent = 'Non supportate da questo browser'; t.disabled = true; return; }
+  t.querySelector('b').textContent = notifyOn() ? 'Disattiva notifiche' : 'Attiva notifiche';
+  t.querySelector('small').textContent = Notification.permission === 'denied'
+    ? 'Bloccate: abilitale nelle impostazioni del browser'
+    : `Avvisi per scadenze entro ${SOON_DAYS} giorni o ritardo (all'apertura dell'app)`;
+}
+
+async function checkNotifications() {
+  if (!notifyOn()) return;
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem('garage-notified') || '{}'); } catch (e) { /* ignora */ }
+  const today = todayISO();
+  const next = {};
+  const byId = new Map(state.vehicles.map((v) => [v.id, v]));
+  const reg = await navigator.serviceWorker.ready;
+  for (const d of state.deadlines) {
+    const v = byId.get(d.vehicleId);
+    if (!v) continue;
+    const inf = info(d, v);
+    if (inf.cls === 'ok') continue;
+    const key = d.id;
+
+    if (seen[key] === today) continue;
+    next[key] = today;
+    reg.showNotification(`${TYPES[d.type].label} · ${v.name}`, {
+      body: inf.cls === 'late' ? `In ritardo: ${dueText(d, v)}` : `In scadenza: ${dueText(d, v)}`,
+      icon: 'icons/icon-192.png', tag: d.id,
+    });
+  }
+  try { localStorage.setItem('garage-notified', JSON.stringify(next)); } catch (e) { /* ignora */ }
+}
+
+$('btn-notify').addEventListener('click', async () => {
+  if (notifyOn()) {
+    localStorage.setItem(NOTIFY_KEY, '0');
+  } else {
+    const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (p === 'granted') { localStorage.setItem(NOTIFY_KEY, '1'); localStorage.removeItem('garage-notified'); }
+  }
+  updateNotifyTile();
+  checkNotifications();
+});
+$('btn-menu').addEventListener('click', updateNotifyTile);
+
 /* ---------- Avvio ---------- */
 
 // Tocca fuori dal foglio per chiuderlo
@@ -638,8 +695,9 @@ for (const dlg of document.querySelectorAll('dialog')) {
 
 
 render();
+checkNotifications();
 // Ricalcola i giorni quando l'app torna in primo piano
-document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { render(); checkNotifications(); } });
 // Chiede al browser di non cancellare i dati in caso di poco spazio
 navigator.storage?.persist?.();
 

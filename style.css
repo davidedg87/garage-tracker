@@ -270,3 +270,7 @@ dialog form .actions {
 .kind-pick input:checked + span { border-color: currentColor; background: #8881; }
 .kind-pick input:focus-visible + span { outline: 2px solid currentColor; outline-offset: 2px; }
 .g-name .svg { width: 28px; height: 28px; }
+
+.garage { position: relative; }
+.g-edit { position: absolute; top: 14px; right: 52px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #8881; color: var(--muted); cursor: pointer; }
+.g-edit .svg { width: 20px; height: 20px; }

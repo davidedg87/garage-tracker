@@ -1,6 +1,6 @@
 // Service worker: cache dell'app shell per usarla anche offline.
 // Incrementa CACHE quando cambi i file, così i telefoni si aggiornano.
-const CACHE = 'garage-tracker-v9';
+const CACHE = 'garage-tracker-v11';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
@@ -30,4 +30,9 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
   );
+});
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((cs) => (cs[0] ? cs[0].focus() : self.clients.openWindow('./'))));
 });
