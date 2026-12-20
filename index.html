@@ -44,7 +44,7 @@
   <dialog id="dlg-add">
     <h2>Aggiungi</h2>
     <div class="stack">
-      <button id="add-done" class="tile"><b>Segna come fatto</b><small>Registra un intervento e aggiorna la scadenza</small></button>
+      <button id="add-done" class="tile"><b>Registra intervento</b><small>Registra un intervento e aggiorna la scadenza</small></button>
       <button id="add-deadline" class="tile"><b>Nuova scadenza</b><small>Assicurazione, bollo, revisione, cambio gomme</small></button>
       <button id="add-vehicle" class="tile"><b>Nuovo veicolo</b><small>Auto, scooter</small></button>
     </div>
@@ -66,11 +66,19 @@
   <dialog id="dlg-vehicle">
     <form method="dialog" id="form-vehicle">
       <h2 id="vehicle-title">Veicolo</h2>
+      <fieldset class="kind-pick">
+        <legend>Tipo</legend>
+        <label><input type="radio" name="kind" value="car" checked><span><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 16v-3.5l2.2-1.2 2-3.8h8l3.6 3.8 3 .7V16h-2M5 16H2.5M9.5 16h5"/><path d="M8 11h7"/><circle cx="7.5" cy="16" r="2"/><circle cx="17" cy="16" r="2"/></svg>Auto</span></label>
+        <label><input type="radio" name="kind" value="scooter"><span><svg class="svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17.5" r="2.5"/><circle cx="18.5" cy="17.5" r="2.5"/><path d="M18.5 17.5L16 6.5h-2.5M4 11h5.5c1.5 0 2.5 1 2.5 2.5V16h-4M8 17.5h5"/></svg>Scooter</span></label>
+      </fieldset>
       <label>Nome
-        <input name="name" required maxlength="40" placeholder="Es. Auto, Scooter">
+        <input name="name" required maxlength="40" placeholder="Es. Panda, Vespa">
       </label>
       <label>Targa
         <input name="plate" maxlength="10" placeholder="Opzionale" autocapitalize="characters">
+      </label>
+      <label>Chilometri attuali
+        <input name="km" type="text" inputmode="numeric" placeholder="Opzionale">
       </label>
       <div class="actions">
         <button class="btn" value="cancel" formnovalidate>Annulla</button>
@@ -92,6 +100,14 @@
       <label>Data di scadenza
         <input name="date" type="date" required>
       </label>
+      <div class="km-only" hidden>
+        <label>Scadenza ai chilometri
+          <input name="km" type="text" inputmode="numeric" placeholder="Es. 60000 (data e/o km)">
+        </label>
+        <label>Si ripete ogni (km)
+          <input name="kmEvery" type="text" inputmode="numeric" placeholder="Es. 15000">
+        </label>
+      </div>
       <label>Si ripete ogni (mesi)
         <input name="months" type="number" min="0" max="120" inputmode="numeric">
       </label>
@@ -108,16 +124,27 @@
   <!-- Form intervento fatto -->
   <dialog id="dlg-done">
     <form method="dialog" id="form-done">
-      <h2>Segna come fatto</h2>
+      <h2>Registra intervento</h2>
       <label>Veicolo
         <select name="vehicleId" required></select>
       </label>
       <label>Tipo
         <select name="type" required></select>
       </label>
-      <label>Data in cui l'hai fatto
+      <label>Data dell'intervento
         <input name="doneDate" type="date" required>
       </label>
+      <div class="km-only" hidden>
+        <label>Chilometri attuali
+          <input name="odo" type="text" inputmode="numeric" placeholder="Es. 45000">
+        </label>
+        <label>Si ripete ogni (km)
+          <input name="kmEvery" type="text" inputmode="numeric" placeholder="Es. 15000">
+        </label>
+        <label>Prossimo tagliando ai km
+          <input name="nextKm" type="text" inputmode="numeric">
+        </label>
+      </div>
       <label>Costo (€)
         <input name="cost" type="text" inputmode="decimal" placeholder="Opzionale">
       </label>
@@ -138,6 +165,6 @@
     </form>
   </dialog>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Service worker: cache dell'app shell per usarla anche offline.
 // Incrementa CACHE quando cambi i file, così i telefoni si aggiornano.
-const CACHE = 'garage-tracker-v8';
+const CACHE = 'garage-tracker-v9';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
